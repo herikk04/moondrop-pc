@@ -8,6 +8,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -49,6 +50,9 @@ class FlutterWindow : public Win32Window {
   bool close_to_tray_ = false;
   bool quitting_ = false;
   bool tray_added_ = false;
+  std::wstring tray_open_ = L"Abrir MOONDROP";
+  std::wstring tray_compact_ = L"Modo compacto";
+  std::wstring tray_quit_ = L"Sair";
   ULONGLONG last_hide_tick_ = 0;
   RECT full_rect_ = {0, 0, 0, 0};
   UINT taskbar_created_msg_ = 0;

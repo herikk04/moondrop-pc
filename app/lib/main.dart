@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import 'device.dart';
 import 'gaia.dart';
+import 'l10n/app_localizations.dart';
 import 'pages/compact_panel.dart';
 import 'pages/device_page.dart';
 import 'pages/eq_page.dart';
@@ -14,17 +16,50 @@ import 'window_bridge.dart';
 
 void main() => runApp(const MoondropApp());
 
-class MoondropApp extends StatelessWidget {
+class MoondropApp extends StatefulWidget {
   const MoondropApp({super.key});
 
   @override
+  State<MoondropApp> createState() => _MoondropAppState();
+}
+
+class _MoondropAppState extends State<MoondropApp> {
+  final dev = MoondropDevice();
+
+  @override
+  void initState() {
+    super.initState();
+    WindowBridge.init();
+    if (Platform.environment['MOONDROP_DEMO'] == '1') dev.loadDemo();
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    await dev.loadConfig();
+    if (mounted && !dev.isDemo) dev.startAuto();
+  }
+
+  @override
+  void dispose() {
+    dev.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MOONDROP PC',
-      debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      darkTheme: Mc.theme(),
-      home: const Shell(),
+    return ValueListenableBuilder<String?>(
+      valueListenable: dev.language,
+      child: Shell(dev: dev),
+      builder: (context, code, shell) => MaterialApp(
+        title: 'MOONDROP PC',
+        debugShowCheckedModeBanner: false,
+        themeMode: ThemeMode.dark,
+        darkTheme: Mc.theme(),
+        locale: code == null ? null : Locale(code),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: shell,
+      ),
     );
   }
 }
@@ -34,47 +69,46 @@ class MoondropApp extends StatelessWidget {
 const double kWide = 980;
 
 class Shell extends StatefulWidget {
-  const Shell({super.key});
+  const Shell({super.key, required this.dev});
+
+  final MoondropDevice dev;
 
   @override
   State<Shell> createState() => _ShellState();
 }
 
 class _ShellState extends State<Shell> {
-  final dev = MoondropDevice();
-  var tab = int.tryParse(Platform.environment['MOONDROP_TAB'] ?? '') ?? 0;
+  MoondropDevice get dev => widget.dev;
+  var tab = (int.tryParse(Platform.environment['MOONDROP_TAB'] ?? '') ?? 0)
+      .clamp(0, 2);
 
   @override
   void initState() {
     super.initState();
-    WindowBridge.init();
     if (Platform.environment['MOONDROP_COMPACT'] == '1') {
       WindowBridge.compact.value = true; // só para ver o painel compacto sem o nativo
     }
-    if (Platform.environment['MOONDROP_DEMO'] == '1') {
-      dev.loadDemo(); // só para ver a interface sem fone
-      if (Platform.environment['MOONDROP_SCRIPT'] == '1') {
-        // roteiro automático para gravar a animação: começa quando o painel compacto abre
-        void start() {
-          if (!WindowBridge.compact.value) return;
-          WindowBridge.compact.removeListener(start);
-          _runDemoScript();
-        }
-
-        WindowBridge.compact.addListener(start);
+    if (dev.isDemo && Platform.environment['MOONDROP_SCRIPT'] == '1') {
+      // roteiro automático para gravar a animação: começa quando o painel compacto abre
+      void start() {
+        if (!WindowBridge.compact.value) return;
+        WindowBridge.compact.removeListener(start);
+        _runDemoScript();
       }
-    } else {
-      dev.loadConfig().then((_) {
-        dev.startAuto();
-        if (mounted) setState(() {});
-      });
+
+      WindowBridge.compact.addListener(start);
     }
   }
 
   @override
-  void dispose() {
-    dev.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final strings = AppLocalizations.of(context);
+    unawaited(WindowBridge.setTrayLabels(
+      strings.trayOpen,
+      strings.compactMode,
+      strings.quit,
+    ));
   }
 
   /// Sequência fixa de ações (modo demonstração) para gravar a animação do painel.
@@ -158,7 +192,7 @@ class _ShellState extends State<Shell> {
       DevicePage(dev: dev),
       SettingsPage(dev: dev),
     ];
-    final i = tab > 1 ? 0 : tab; // a aba EQ só existe no layout de PC
+    final i = tab == 2 ? 1 : 0; // a aba EQ só existe no layout de PC
     return Stack(children: [
       Center(
         child: ConstrainedBox(
@@ -187,10 +221,11 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = [
-      (Icons.headphones_rounded, 'Dispositivo'),
-      (Icons.equalizer_rounded, 'Equalizador'),
-      (Icons.settings_rounded, 'Configurações'),
+    final strings = AppLocalizations.of(context);
+    final items = [
+      (Icons.headphones_rounded, strings.device),
+      (Icons.equalizer_rounded, strings.equalizer),
+      (Icons.settings_rounded, strings.settings),
     ];
     return Container(
       width: 236,
@@ -237,14 +272,16 @@ class _Sidebar extends StatelessWidget {
           child: InkWell(
             onTap: () => WindowBridge.setCompact(true),
             borderRadius: BorderRadius.circular(14),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               child: Row(children: [
-                GlyphIcon(Glyph.compress, size: 22, color: Colors.white70),
-                SizedBox(width: 14),
-                Text('Modo compacto',
-                    style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white70)),
+                const GlyphIcon(Glyph.compress, size: 22, color: Colors.white70),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(strings.compactMode,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white70)),
+                ),
               ]),
             ),
           ),
@@ -273,7 +310,7 @@ class _Sidebar extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    ok ? 'Conectado' : (dev.connecting ? 'Conectando…' : 'Desconectado'),
+                    ok ? strings.connected : (dev.connecting ? strings.connecting : strings.disconnected),
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
@@ -295,9 +332,10 @@ class _NavPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = [
-      (Icons.headphones_rounded, 'Dispositivo'),
-      (Icons.settings_rounded, 'Configurações'),
+    final strings = AppLocalizations.of(context);
+    final items = [
+      (Icons.headphones_rounded, strings.device),
+      (Icons.settings_rounded, strings.settings),
     ];
     return Container(
       padding: const EdgeInsets.all(8),

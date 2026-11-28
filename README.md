@@ -23,6 +23,7 @@ O app oficial da MOONDROP só existe para celular. Este projeto leva os controle
 
 ## Recursos
 
+- **Idiomas:** português, inglês e russo, com seleção nas configurações.
 - **Conexão automática** ao abrir o app e quando o fone ligar de novo (Bluetooth Clássico, perfil SPP).
 - **Bateria** dos dois lados.
 - **Cancelamento de ruído:** Desligado, Redução de ruído e Transparência.

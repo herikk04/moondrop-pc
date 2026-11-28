@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'device_failure.dart';
 import 'gaia.dart';
 import 'spp_windows.dart';
 import 'window_bridge.dart';
@@ -22,13 +23,12 @@ class MoondropDevice extends ChangeNotifier {
 
   bool connected = false;
   bool connecting = false;
-  String? error;
+  DeviceFailure? error;
   String mac = '';
   AncMode? anc;
   List<({int id, int percent})> battery = const [];
   String? apiVersion;
   String? deviceName; // nome exibido (usado no modo demonstração)
-
   // EQ (feature 5)
   List<int> eqPresets = const [];
   int? eqActive;
@@ -40,32 +40,57 @@ class MoondropDevice extends ChangeNotifier {
   // Preferências (salvas em %APPDATA%\moondrop_pc\config.json)
   bool autoConnect = true; // conecta ao abrir e reconecta se o fone cair
   bool closeToTray = false; // fechar a janela minimiza para a bandeja
+  final language = ValueNotifier<String?>(null);
+  Future<void> _configWrite = Future.value();
   Timer? _retry;
   bool _manualOff = false; // o usuário pediu para desconectar: não reconectar sozinho
 
   // ---------------------------------------------------------------- config
   File get _cfg {
     final base = Platform.environment['APPDATA'] ?? Directory.systemTemp.path;
-    return File('$base\\moondrop_pc\\config.json');
+    final name = _demo ? 'demo_config.json' : 'config.json';
+    return File('$base\\moondrop_pc\\$name');
   }
 
   Future<void> loadConfig() async {
     try {
       final j = jsonDecode(await _cfg.readAsString()) as Map<String, dynamic>;
-      mac = (j['mac'] as String?) ?? '';
-      autoConnect = (j['autoConnect'] as bool?) ?? true;
-      closeToTray = (j['closeToTray'] as bool?) ?? false;
-      WindowBridge.setCloseToTray(closeToTray);
+      if (!_demo && j['mac'] is String) mac = j['mac'] as String;
+      if (j['autoConnect'] is bool) autoConnect = j['autoConnect'] as bool;
+      if (j['closeToTray'] is bool) closeToTray = j['closeToTray'] as bool;
+      final code = j['language'];
+      language.value = switch (code) {
+        'en' || 'pt' || 'ru' => code as String,
+        _ => null,
+      };
+      await WindowBridge.setCloseToTray(closeToTray);
       notifyListeners();
     } catch (_) {}
   }
 
-  Future<void> _saveConfig() async {
-    try {
-      await _cfg.parent.create(recursive: true);
-      await _cfg.writeAsString(jsonEncode(
-          {'mac': mac, 'autoConnect': autoConnect, 'closeToTray': closeToTray}));
-    } catch (_) {}
+  Future<void> _saveConfig() {
+    final file = _cfg;
+    final data = jsonEncode({
+      'mac': mac,
+      'autoConnect': autoConnect,
+      'closeToTray': closeToTray,
+      'language': language.value,
+    });
+    return _configWrite = _configWrite.then((_) async {
+      try {
+        await file.parent.create(recursive: true);
+        final temporary = File('${file.path}.tmp');
+        await temporary.writeAsString(data, flush: true);
+        await temporary.rename(file.path);
+      } on FileSystemException catch (e) {
+        debugPrint('Could not save MOONDROP PC settings: $e');
+      }
+    });
+  }
+
+  Future<void> setLanguage(String? code) {
+    language.value = code;
+    return _saveConfig();
   }
 
   Future<void> setAutoConnect(bool v) async {
@@ -97,7 +122,7 @@ class MoondropDevice extends ChangeNotifier {
 
   void _scheduleRetry(Duration after) {
     _retry?.cancel();
-    if (!autoConnect || _manualOff || mac.isEmpty) return;
+    if (_demo || !autoConnect || _manualOff || mac.isEmpty) return;
     _retry = Timer(after, () {
       if (!connected && !connecting && autoConnect && !_manualOff) {
         connect(mac, silent: true);
@@ -128,6 +153,7 @@ class MoondropDevice extends ChangeNotifier {
   }
 
   var _demo = false;
+  bool get isDemo => _demo;
 
   /// No modo demonstração, cada preset mostra uma curva diferente.
   void _applyDemoPreset(int id) {
@@ -152,21 +178,27 @@ class MoondropDevice extends ChangeNotifier {
   /// Lista dispositivos Bluetooth Clássico pareados no Windows (nome + MAC).
   static Future<List<PairedDevice>> listPaired() async {
     const script = r'''
-Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
-  Where-Object { $_.InstanceId -match '^BTHENUM\\DEV_([0-9A-F]{12})' } |
-  ForEach-Object { $null = $_.InstanceId -match 'DEV_([0-9A-F]{12})'; "$($_.FriendlyName)|$($Matches[1])" } |
-  Sort-Object -Unique
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$devices = @(Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
+  ForEach-Object {
+    if ($_.InstanceId -match '^BTHENUM\\DEV_([0-9A-F]{12})') {
+      @{ name = [string]$_.FriendlyName; mac = $Matches[1] }
+    }
+  } | Sort-Object { $_.name })
+ConvertTo-Json -InputObject $devices -Compress
 ''';
     final r = await Process.run(
-        'powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      stdoutEncoding: utf8,
+    );
+    if (r.exitCode != 0) throw StateError('Bluetooth discovery failed');
     final seen = <String>{};
     final out = <PairedDevice>[];
-    for (final line in const LineSplitter().convert(r.stdout.toString())) {
-      final p = line.trim().split('|');
-      if (p.length != 2 || p[1].length != 12) continue;
-      if (!seen.add(p[1])) continue;
-      final m = p[1];
-      out.add(PairedDevice(p[0],
+    for (final device in jsonDecode(r.stdout as String) as List<dynamic>) {
+      final m = device['mac'] as String;
+      if (!seen.add(m)) continue;
+      out.add(PairedDevice(device['name'] as String,
           '${m.substring(0, 2)}:${m.substring(2, 4)}:${m.substring(4, 6)}:${m.substring(6, 8)}:${m.substring(8, 10)}:${m.substring(10, 12)}'));
     }
     return out;
@@ -176,6 +208,7 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
   /// [silent]: tentativa automática; falhas não mostram erro (o fone pode estar desligado).
   Future<void> connect(String address, {bool silent = false}) async {
     if (connecting) return;
+    if (_demo) return loadDemo();
     connecting = true;
     if (!silent) {
       error = null;
@@ -191,7 +224,11 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
       await refreshAll();
       _poll = Timer.periodic(const Duration(seconds: 4), (t) => _tick(t.tick));
     } catch (e) {
-      if (!silent) error = e.toString().replaceFirst('Bad state: ', '');
+      if (!silent) {
+        error = e is DeviceFailure
+            ? e
+            : const DeviceFailure(DeviceError.connection);
+      }
       await disconnect();
     } finally {
       connecting = false;
@@ -226,9 +263,6 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
     final c = _conn;
     if (c == null) return const [];
     final raw = await c.request(buildCommand(feature, cmd, payload));
-    if (raw.isEmpty && connected) {
-      // fone parou de responder
-    }
     return parseFrames(raw).frames;
   }
 
@@ -278,7 +312,7 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
     } else if (_conn != null && connected) {
       _failCount++;
       if (_failCount >= 3) {
-        error = 'O fone parou de responder.';
+        error = const DeviceFailure(DeviceError.noResponse);
         await disconnect();
       }
       return;
@@ -367,6 +401,10 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
   /// Descarta as edições locais e relê as bandas do fone.
   Future<void> resetEq() async {
     if (!connected) return;
+    if (_demo) {
+      eqDirty = false;
+      return _applyDemoPreset(eqActive ?? kCustomPreset);
+    }
     while (_busy) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
@@ -386,6 +424,12 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
   /// O fone não manda ack para este comando.
   Future<void> applyEq() async {
     if (!connected) return;
+    if (_demo) {
+      eqDirty = false;
+      eqEditing = false;
+      notifyListeners();
+      return;
+    }
     while (_busy) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
@@ -414,9 +458,9 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
         }
       }
       eqDirty = !ok;
-      error = ok ? null : 'O fone não confirmou as bandas enviadas.';
+      error = ok ? null : const DeviceFailure(DeviceError.bandsNotConfirmed);
     } catch (e) {
-      error = e.toString();
+      error = e is DeviceFailure ? e : const DeviceFailure(DeviceError.command);
     } finally {
       eqEditing = false;
       _busy = false;
@@ -440,13 +484,13 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
       await Future<void>.delayed(const Duration(milliseconds: 500));
       await _readEqActive(force: true);
       if (eqActive != id) {
-        error = 'O fone não aplicou o ${eqPresetName(id)}.';
+        error = const DeviceFailure(DeviceError.presetNotApplied);
       } else {
         error = null;
       }
     } catch (e) {
       eqActive = before;
-      error = e.toString();
+      error = e is DeviceFailure ? e : const DeviceFailure(DeviceError.command);
     } finally {
       _busy = false;
       notifyListeners();
@@ -456,6 +500,11 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
   /// Define o modo de ANC. O fone não manda ack, então relê o modo depois.
   Future<void> setAnc(AncMode mode) async {
     if (!connected) return;
+    if (_demo) {
+      anc = mode;
+      notifyListeners();
+      return;
+    }
     while (_busy) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
@@ -468,13 +517,13 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
       await Future<void>.delayed(const Duration(milliseconds: 600));
       await _readAnc();
       if (anc != mode) {
-        error = 'O fone não aplicou o modo ${mode.label}.';
+        error = const DeviceFailure(DeviceError.modeNotApplied);
       } else {
         error = null;
       }
     } catch (e) {
       anc = before;
-      error = e.toString();
+      error = e is DeviceFailure ? e : const DeviceFailure(DeviceError.command);
     } finally {
       _busy = false;
       notifyListeners();
@@ -483,6 +532,7 @@ Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
 
   @override
   void dispose() {
+    language.dispose();
     _retry?.cancel();
     _poll?.cancel();
     _conn?.close();

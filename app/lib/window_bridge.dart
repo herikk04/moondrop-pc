@@ -25,6 +25,8 @@ class WindowBridge {
 
   static Future<void> setCompact(bool v) => _invoke('setCompact', v);
   static Future<void> setCloseToTray(bool v) => _invoke('setCloseToTray', v);
+  static Future<void> setTrayLabels(String open, String compact, String quit) =>
+      _invoke('setTrayLabels', [open, compact, quit]);
   static Future<void> quit() => _invoke('quit');
 
   static Future<void> _invoke(String method, [Object? arg]) async {

@@ -128,27 +128,18 @@ double _peakingDb(double f, EqBand b, int fs) {
   return 10 * math.log(num / den) / math.ln10;
 }
 
-/// Nomes dos presets. O 0 é plano ("Reference" no app oficial); os demais nomes vêm do
-/// servidor da Moondrop e ainda não foram confirmados, então aparecem como "Preset N".
-String eqPresetName(int id) => switch (id) {
-      0 => 'Reference',
-      kCustomPreset => 'Personalizado',
-      _ => 'Preset $id',
-    };
-
 enum AncMode {
-  off(0, 0x01, 'Desligado'),
-  noise(1, 0x02, 'Cancelamento de ruído'),
-  transparency(2, 0x04, 'Transparência');
+  off(0, 0x01),
+  noise(1, 0x02),
+  transparency(2, 0x04);
 
-  const AncMode(this.value, this.setMask, this.label);
+  const AncMode(this.value, this.setMask);
 
   /// Valor devolvido pelo GET (feature 8, cmd 3).
   final int value;
 
   /// Máscara de bit enviada no SET (feature 8, cmd 4) = 1 << value.
   final int setMask;
-  final String label;
 
   static AncMode? fromValue(int v) {
     for (final m in values) {

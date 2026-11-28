@@ -11,6 +11,19 @@
 #include "resource.h"
 
 namespace {
+std::wstring Utf16FromUtf8(const std::string& text) {
+  const int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                       text.c_str(), -1, nullptr, 0);
+  if (size <= 1) return {};
+  std::wstring wide(size, L'\0');
+  if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.c_str(), -1,
+                          wide.data(), size) == 0) {
+    return {};
+  }
+  wide.pop_back();
+  return wide;
+}
+
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kTrayId = 1;
 constexpr UINT kCmdOpen = 1001;
@@ -91,6 +104,25 @@ void FlutterWindow::SetupChannel() {
           SetCompact(arg);
         } else if (m == "setCloseToTray") {
           close_to_tray_ = arg;
+        } else if (m == "setTrayLabels") {
+          const auto* labels = call.arguments()
+                                   ? std::get_if<flutter::EncodableList>(
+                                         call.arguments())
+                                   : nullptr;
+          if (!labels || labels->size() != 3) {
+            result->Error("invalid_labels");
+            return;
+          }
+          const auto* open = std::get_if<std::string>(&(*labels)[0]);
+          const auto* compact = std::get_if<std::string>(&(*labels)[1]);
+          const auto* quit = std::get_if<std::string>(&(*labels)[2]);
+          if (!open || !compact || !quit) {
+            result->Error("invalid_labels");
+            return;
+          }
+          tray_open_ = Utf16FromUtf8(*open);
+          tray_compact_ = Utf16FromUtf8(*compact);
+          tray_quit_ = Utf16FromUtf8(*quit);
         } else if (m == "quit") {
           Quit();
         } else {
@@ -139,10 +171,10 @@ void FlutterWindow::RemoveTrayIcon() {
 void FlutterWindow::ShowTrayMenu() {
   HWND hwnd = GetHandle();
   HMENU menu = CreatePopupMenu();
-  AppendMenuW(menu, MF_STRING, kCmdOpen, L"Abrir MOONDROP");
-  AppendMenuW(menu, MF_STRING, kCmdCompact, L"Modo compacto");
+  AppendMenuW(menu, MF_STRING, kCmdOpen, tray_open_.c_str());
+  AppendMenuW(menu, MF_STRING, kCmdCompact, tray_compact_.c_str());
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(menu, MF_STRING, kCmdQuit, L"Sair");
+  AppendMenuW(menu, MF_STRING, kCmdQuit, tray_quit_.c_str());
   POINT pt;
   GetCursorPos(&pt);
   SetForegroundWindow(hwnd);  // necessario para o menu fechar ao clicar fora

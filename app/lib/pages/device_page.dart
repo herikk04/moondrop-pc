@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../device.dart';
 import '../eq_curve.dart';
 import '../gaia.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/localized_device.dart';
 import '../ui/icons.dart';
 import '../ui/theme.dart';
 import 'eq_page.dart';
@@ -24,6 +26,7 @@ class _DevicePageState extends State<DevicePage> {
   final macCtl = TextEditingController();
   List<PairedDevice> paired = const [];
   bool scanning = false;
+  bool scanFailed = false;
 
   MoondropDevice get dev => widget.dev;
 
@@ -31,7 +34,7 @@ class _DevicePageState extends State<DevicePage> {
   void initState() {
     super.initState();
     macCtl.text = dev.mac;
-    _scan();
+    if (!dev.isDemo) _scan();
   }
 
   @override
@@ -41,21 +44,32 @@ class _DevicePageState extends State<DevicePage> {
   }
 
   Future<void> _scan() async {
-    setState(() => scanning = true);
-    final r = await MoondropDevice.listPaired();
-    if (!mounted) return;
     setState(() {
-      paired = r;
-      scanning = false;
-      if (macCtl.text.isEmpty && r.isNotEmpty) {
-        final m = r.firstWhere(
+      scanning = true;
+      scanFailed = false;
+    });
+    try {
+      final devices = await MoondropDevice.listPaired();
+      if (!mounted) return;
+      setState(() {
+        paired = devices;
+        if (macCtl.text.isNotEmpty) return;
+        if (dev.mac.isNotEmpty) {
+          macCtl.text = dev.mac;
+        } else if (devices.isNotEmpty) {
+          macCtl.text = devices.firstWhere(
             (d) =>
                 d.name.toLowerCase().contains('space') ||
                 d.name.toLowerCase().contains('moondrop'),
-            orElse: () => r.first);
-        macCtl.text = m.mac;
-      }
-    });
+            orElse: () => devices.first,
+          ).mac;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => scanFailed = true);
+    } finally {
+      if (mounted) setState(() => scanning = false);
+    }
   }
 
   String get _name {
@@ -68,6 +82,7 @@ class _DevicePageState extends State<DevicePage> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: dev,
       builder: (context, _) {
@@ -83,7 +98,7 @@ class _DevicePageState extends State<DevicePage> {
                     child: Row(children: [
                       const Icon(Icons.error_outline, color: Mc.danger),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(dev.error!)),
+                      Expanded(child: Text(strings.deviceFailure(dev.error!))),
                     ]),
                   ),
                 );
@@ -91,7 +106,7 @@ class _DevicePageState extends State<DevicePage> {
           if (wide) {
             // Layout de PC: duas colunas (dispositivo/bateria | ANC/EQ)
             return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-              McHeader(dev.connected ? _name : 'Dispositivo'),
+              McHeader(dev.connected ? _name : strings.device),
               const SizedBox(height: 8),
               if (!dev.connected)
                 Align(
@@ -148,24 +163,24 @@ class _DevicePageState extends State<DevicePage> {
 
   /// Resumo do EQ no layout de PC: curva pequena + botão para abrir a aba Equalizador.
   Widget _eqSummary() {
+    final strings = AppLocalizations.of(context);
     return McCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        McSectionTitle(
-          dev.eqActive == null ? 'Equalizador' : 'Equalizador · ${eqPresetName(dev.eqActive!)}',
-        ),
+        McSectionTitle(strings.equalizerTitle(dev.eqActive)),
         const SizedBox(height: 12),
         if (dev.eqBands.isNotEmpty)
           EqCurve(bands: dev.eqBands, preGainDb: dev.eqPreGain, showLegend: false, height: 170),
         const SizedBox(height: 14),
         Align(
           alignment: Alignment.centerRight,
-          child: PillButton('Abrir equalizador', onTap: widget.onOpenEq),
+          child: PillButton(strings.openEqualizer, onTap: widget.onOpenEq),
         ),
       ]),
     );
   }
 
   Widget _banner() {
+    final strings = AppLocalizations.of(context);
     return McCard(
       color: Mc.black,
       padding: const EdgeInsets.fromLTRB(26, 22, 18, 22),
@@ -180,7 +195,7 @@ class _DevicePageState extends State<DevicePage> {
             const SizedBox(height: 22),
             Text(dev.mac, style: const TextStyle(color: Mc.sub, fontSize: 13)),
             const SizedBox(height: 14),
-            PillButton('Desconectar', onTap: () => dev.disconnect(manual: true)),
+            PillButton(strings.disconnect, onTap: () => dev.disconnect(manual: true)),
           ]),
         ),
         const EarbudsArt(height: 118),
@@ -189,13 +204,14 @@ class _DevicePageState extends State<DevicePage> {
   }
 
   Widget _connectCard() {
+    final strings = AppLocalizations.of(context);
     return McCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.headphones, color: Mc.sub),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(dev.connecting ? 'Conectando…' : 'Desconectado',
+            child: Text(dev.connecting ? strings.connecting : strings.disconnected,
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
           if (dev.connecting)
@@ -212,7 +228,7 @@ class _DevicePageState extends State<DevicePage> {
               enabled: !dev.connecting,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Endereço Bluetooth Clássico',
+                labelText: strings.bluetoothAddress,
                 hintText: 'AA:BB:CC:DD:EE:FF',
                 isDense: true,
                 filled: true,
@@ -224,7 +240,7 @@ class _DevicePageState extends State<DevicePage> {
           ),
           const SizedBox(width: 8),
           IconButton(
-            tooltip: 'Procurar fones pareados',
+            tooltip: strings.scanPaired,
             onPressed: scanning ? null : _scan,
             icon: scanning
                 ? const SizedBox(
@@ -234,6 +250,10 @@ class _DevicePageState extends State<DevicePage> {
                 : const Icon(Icons.search),
           ),
         ]),
+        if (scanFailed) ...[
+          const SizedBox(height: 12),
+          Text(strings.discoveryFailed, style: const TextStyle(color: Mc.danger)),
+        ],
         if (paired.isNotEmpty) ...[
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -250,7 +270,7 @@ class _DevicePageState extends State<DevicePage> {
         const SizedBox(height: 18),
         Align(
           alignment: Alignment.centerRight,
-          child: PillButton('Conectar',
+          child: PillButton(strings.connect,
               filled: true,
               onTap: dev.connecting || macCtl.text.trim().isEmpty
                   ? null
@@ -261,7 +281,7 @@ class _DevicePageState extends State<DevicePage> {
   }
 
   Widget _batteryRow() {
-    String side(int id) => id == 1 ? 'L' : (id == 2 ? 'R' : '$id');
+    final strings = AppLocalizations.of(context);
     if (dev.battery.isEmpty) return const SizedBox(height: 40);
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       for (final b in dev.battery)
@@ -274,33 +294,34 @@ class _DevicePageState extends State<DevicePage> {
               Text('${b.percent}%', style: const TextStyle(fontSize: 15)),
             ]),
             const SizedBox(height: 6),
-            Text(side(b.id), style: const TextStyle(color: Mc.sub)),
+            Text(strings.earbudSide(b.id), style: const TextStyle(color: Mc.sub)),
           ]),
         ),
     ]);
   }
 
   Widget _ancCard() {
+    final strings = AppLocalizations.of(context);
     return McCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const McSectionTitle('Cancelamento de ruído'),
+        McSectionTitle(strings.noiseCancellation),
         const SizedBox(height: 18),
         Row(children: [
           CircleOption(
             icon: (c) => AncIcon(AncGlyph.transparency, color: c),
-            label: 'Transparência',
+            label: strings.transparency,
             selected: dev.anc == AncMode.transparency,
             onTap: () => dev.setAnc(AncMode.transparency),
           ),
           CircleOption(
             icon: (c) => AncIcon(AncGlyph.noise, color: c),
-            label: 'Redução de ruído',
+            label: strings.noiseReduction,
             selected: dev.anc == AncMode.noise,
             onTap: () => dev.setAnc(AncMode.noise),
           ),
           CircleOption(
             icon: (c) => AncIcon(AncGlyph.off, color: c),
-            label: 'Desligado',
+            label: strings.off,
             selected: dev.anc == AncMode.off,
             onTap: () => dev.setAnc(AncMode.off),
           ),
@@ -311,6 +332,7 @@ class _DevicePageState extends State<DevicePage> {
   }
 
   Widget _eqTile(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return McCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
       onTap: () => Navigator.of(context).push(
@@ -325,7 +347,7 @@ class _DevicePageState extends State<DevicePage> {
         const SizedBox(width: 22),
         Expanded(
           child: Text(
-            dev.eqActive == null ? 'Equalizador' : 'Equalizador · ${eqPresetName(dev.eqActive!)}',
+            strings.equalizerTitle(dev.eqActive),
             style: const TextStyle(fontSize: 16),
           ),
         ),

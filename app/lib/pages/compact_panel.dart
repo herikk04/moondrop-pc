@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import '../device.dart';
 import '../eq_curve.dart';
 import '../gaia.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/localized_device.dart';
 import '../ui/icons.dart';
+import '../ui/language_picker.dart';
 import '../ui/theme.dart';
 import '../window_bridge.dart';
+import 'eq_page.dart';
 
 /// Paleta do painel compacto (um tom mais escuro que o app, como o popover da barra de menu).
 class Cp {
@@ -33,9 +37,11 @@ class CompactPanel extends StatefulWidget {
 }
 
 class _CompactPanelState extends State<CompactPanel> {
-  var tab = int.tryParse(Platform.environment['MOONDROP_CTAB'] ?? '') ?? 0;
+  var tab = (int.tryParse(Platform.environment['MOONDROP_CTAB'] ?? '') ?? 0)
+      .clamp(0, 2);
 
   MoondropDevice get dev => widget.dev;
+  AppLocalizations get strings => AppLocalizations.of(context);
 
   void _onDemoTab() {
     final v = CompactPanel.demoTab.value;
@@ -100,6 +106,7 @@ class _CompactPanelState extends State<CompactPanel> {
 
   // ------------------------------------------------------------------ abas
   Widget _tabBar() {
+    final labels = [strings.device, strings.equalizer, strings.settings];
     final icons = <Widget Function(Color)>[
       (c) => Icon(Icons.headphones_rounded, size: 26, color: c),
       (c) => Icon(Icons.equalizer_rounded, size: 26, color: c),
@@ -115,17 +122,20 @@ class _CompactPanelState extends State<CompactPanel> {
       child: Row(children: [
         for (var i = 0; i < icons.length; i++)
           Expanded(
-            child: InkWell(
-              onTap: () => setState(() => tab = i),
-              borderRadius: BorderRadius.circular(13),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                height: 46,
-                decoration: BoxDecoration(
-                  color: i == tab ? Cp.accent.withValues(alpha: 0.18) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(13),
+            child: Tooltip(
+              message: labels[i],
+              child: InkWell(
+                onTap: () => setState(() => tab = i),
+                borderRadius: BorderRadius.circular(13),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: i == tab ? Cp.accent.withValues(alpha: 0.18) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Center(child: icons[i](i == tab ? Cp.accent : Cp.sub)),
                 ),
-                child: Center(child: icons[i](i == tab ? Cp.accent : Cp.sub)),
               ),
             ),
           ),
@@ -172,12 +182,12 @@ class _CompactPanelState extends State<CompactPanel> {
         ]),
       ),
       IconButton(
-        tooltip: 'Abrir o app completo',
+        tooltip: strings.openApp,
         onPressed: () => WindowBridge.setCompact(false),
         icon: const GlyphIcon(Glyph.expand, color: Cp.accent, size: 22),
       ),
       IconButton(
-        tooltip: dev.connected ? 'Desconectar' : 'Conectar',
+        tooltip: dev.connected ? strings.disconnect : strings.connect,
         onPressed: dev.connected
             ? () => dev.disconnect(manual: true)
             : (dev.mac.isEmpty ? null : () => dev.connect(dev.mac)),
@@ -210,7 +220,7 @@ class _CompactPanelState extends State<CompactPanel> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(b.id == 1 ? 'L' : (b.id == 2 ? 'R' : '${b.id}'),
+                        Text(strings.earbudSide(b.id),
                             style: const TextStyle(color: Cp.sub, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 8),
                         Transform.scale(scale: 0.62, child: BatteryGlyph(percent: b.percent)),
@@ -220,7 +230,7 @@ class _CompactPanelState extends State<CompactPanel> {
                 ])
               : Center(
                   child: Text(
-                    dev.connecting ? 'Conectando…' : 'Desconectado',
+                    dev.connecting ? strings.connecting : strings.disconnected,
                     style: const TextStyle(color: Cp.sub, fontSize: 15),
                   ),
                 ),
@@ -232,10 +242,10 @@ class _CompactPanelState extends State<CompactPanel> {
   Widget _caption() {
     final mode = dev.anc;
     final label = switch (mode) {
-      AncMode.noise => 'REDUÇÃO DE RUÍDO ATIVA',
-      AncMode.transparency => 'MODO TRANSPARÊNCIA',
-      AncMode.off => 'CANCELAMENTO DESLIGADO',
-      null => 'LENDO O FONE…',
+      AncMode.noise => strings.noiseActive,
+      AncMode.transparency => strings.transparencyActive,
+      AncMode.off => strings.noiseOff,
+      null => strings.readingEarbuds,
     };
     return Row(children: [
       Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: Cp.accent)),
@@ -246,17 +256,17 @@ class _CompactPanelState extends State<CompactPanel> {
                 fontSize: 12, color: Cp.sub, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
       ),
       if (dev.eqActive != null)
-        Text(eqPresetName(dev.eqActive!).toUpperCase(),
+        Text(strings.presetName(dev.eqActive!).toUpperCase(),
             style: const TextStyle(
                 fontSize: 12, color: Cp.accent, fontWeight: FontWeight.w800, letterSpacing: 1)),
     ]);
   }
 
   String _ancDescription() => switch (dev.anc) {
-        AncMode.noise => 'O ruído externo é reduzido para você ouvir só a música.',
-        AncMode.transparency => 'Você escuta o ambiente sem tirar os fones.',
-        AncMode.off => 'Sem processamento de ruído. Toque abaixo para mudar.',
-        null => 'Aguardando resposta do fone.',
+        AncMode.noise => strings.noiseHelp,
+        AncMode.transparency => strings.transparencyHelp,
+        AncMode.off => strings.noiseOffHelp,
+        null => strings.earbudsPending,
       };
 
   Widget _card({required Widget child}) => Container(
@@ -266,7 +276,7 @@ class _CompactPanelState extends State<CompactPanel> {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Cp.border),
         ),
-        child: child,
+        child: Material(type: MaterialType.transparency, child: child),
       );
 
   Widget _ancCard() {
@@ -275,10 +285,11 @@ class _CompactPanelState extends State<CompactPanel> {
         Row(children: [
           const GlyphIcon(Glyph.hearing, color: Cp.sub, size: 22),
           const SizedBox(width: 12),
-          const Expanded(
-            child: Text('Cancelamento de ruído',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Expanded(
+            child: Text(strings.noiseCancellation,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
+          const SizedBox(width: 6),
           Text(dev.anc == null ? '—' : _shortAnc(dev.anc!),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
         ]),
@@ -286,19 +297,19 @@ class _CompactPanelState extends State<CompactPanel> {
         Row(children: [
           CircleOption(
             icon: (c) => AncIcon(AncGlyph.transparency, color: c, size: 30),
-            label: 'Transparência',
+            label: strings.transparency,
             selected: dev.anc == AncMode.transparency,
             onTap: () => dev.setAnc(AncMode.transparency),
           ),
           CircleOption(
             icon: (c) => AncIcon(AncGlyph.noise, color: c, size: 30),
-            label: 'Ruído',
+            label: strings.noiseShort,
             selected: dev.anc == AncMode.noise,
             onTap: () => dev.setAnc(AncMode.noise),
           ),
           CircleOption(
             icon: (c) => AncIcon(AncGlyph.off, color: c, size: 30),
-            label: 'Desligado',
+            label: strings.off,
             selected: dev.anc == AncMode.off,
             onTap: () => dev.setAnc(AncMode.off),
           ),
@@ -308,9 +319,9 @@ class _CompactPanelState extends State<CompactPanel> {
   }
 
   String _shortAnc(AncMode m) => switch (m) {
-        AncMode.noise => 'Ruído',
-        AncMode.transparency => 'Transparência',
-        AncMode.off => 'Desligado',
+        AncMode.noise => strings.noiseShort,
+        AncMode.transparency => strings.transparency,
+        AncMode.off => strings.off,
       };
 
   Widget _eqCard() {
@@ -325,15 +336,15 @@ class _CompactPanelState extends State<CompactPanel> {
         Row(children: [
           const Icon(Icons.equalizer_rounded, color: Cp.sub, size: 22),
           const SizedBox(width: 12),
-          const Expanded(
-            child: Text('Equalizador',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Expanded(
+            child: Text(strings.equalizer,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
           InkWell(
             onTap: () => setState(() => tab = 1),
-            child: const Padding(
-              padding: EdgeInsets.all(4),
-              child: Text('Ver todos', style: TextStyle(color: Cp.sub, fontSize: 14)),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(strings.showAll, style: const TextStyle(color: Cp.sub, fontSize: 14)),
             ),
           ),
         ]),
@@ -373,8 +384,9 @@ class _CompactPanelState extends State<CompactPanel> {
                     color: active ? Cp.accent : Colors.white)),
           ),
           const SizedBox(height: 8),
-          Text(eqPresetName(id),
-              maxLines: 1,
+          Text(strings.presetName(id),
+              textAlign: TextAlign.center,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   fontSize: 12.5,
@@ -390,20 +402,19 @@ class _CompactPanelState extends State<CompactPanel> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           dev.mac.isEmpty
-              ? 'Nenhum fone escolhido ainda. Abra o app completo para selecionar o seu.'
-              : 'Fone não encontrado. Ligue-o e deixe conectado a este PC (não ao celular).',
+              ? strings.noEarbudsSelected
+              : strings.earbudsUnavailable,
           style: const TextStyle(color: Cp.sub, height: 1.35),
         ),
         if (dev.error != null) ...[
           const SizedBox(height: 10),
-          Text(dev.error!, style: const TextStyle(color: Mc.danger, fontSize: 13)),
+          Text(strings.deviceFailure(dev.error!), style: const TextStyle(color: Mc.danger, fontSize: 13)),
         ],
         const SizedBox(height: 14),
-        Row(children: [
-          PillButton('Abrir app completo', onTap: () => WindowBridge.setCompact(false)),
-          const SizedBox(width: 10),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          PillButton(strings.openApp, onTap: () => WindowBridge.setCompact(false)),
           if (dev.mac.isNotEmpty)
-            PillButton('Conectar',
+            PillButton(strings.connect,
                 filled: true, onTap: dev.connecting ? null : () => dev.connect(dev.mac)),
         ]),
       ]),
@@ -414,15 +425,16 @@ class _CompactPanelState extends State<CompactPanel> {
   List<Widget> _eq() {
     if (!dev.connected || dev.eqPresets.isEmpty) {
       return [
-        _card(child: const Text('Conecte o fone para ver o equalizador.', style: TextStyle(color: Cp.sub))),
+        _card(child: Text(strings.connectForEq, style: const TextStyle(color: Cp.sub))),
       ];
     }
     final custom = dev.eqActive == kCustomPreset;
     return [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-        child: Text('Equalizador', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+        child: Text(strings.equalizer, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       ),
+      ErrorBanner(dev),
       _card(
         child: Wrap(spacing: 8, runSpacing: 14, children: [
           for (final id in dev.eqPresets) _presetTile(id, size: 58),
@@ -440,7 +452,7 @@ class _CompactPanelState extends State<CompactPanel> {
                 Row(children: [
                   SizedBox(
                       width: 52,
-                      child: Text(b.freqHz >= 1000 ? '${(b.freqHz / 1000).toStringAsFixed(b.freqHz % 1000 == 0 ? 0 : 1)}k' : '${b.freqHz}',
+                      child: Text(strings.shortFrequency(b.freqHz),
                           style: const TextStyle(color: Cp.sub, fontSize: 13))),
                   Expanded(
                     child: SliderTheme(
@@ -459,21 +471,20 @@ class _CompactPanelState extends State<CompactPanel> {
                   ),
                   SizedBox(
                       width: 52,
-                      child: Text(b.gainDb.toStringAsFixed(1),
+                      child: Text(strings.decimal(b.gainDb, 1),
                           textAlign: TextAlign.end, style: const TextStyle(fontSize: 13))),
                 ]),
-              Row(children: [
-                PillButton('Aplicar', filled: dev.eqDirty, onTap: dev.applyEq),
-                const SizedBox(width: 10),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                PillButton(strings.apply, filled: dev.eqDirty, onTap: dev.applyEq),
                 TextButton(
                     onPressed: dev.resetEq,
-                    child: const Text('Restaurar', style: TextStyle(color: Cp.sub))),
+                    child: Text(strings.restore, style: const TextStyle(color: Cp.sub))),
               ]),
             ] else
-              const Padding(
-                padding: EdgeInsets.only(top: 10),
-                child: Text('Escolha "Personalizado" para editar as bandas.',
-                    style: TextStyle(color: Cp.sub, fontSize: 13)),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(strings.chooseCustom,
+                    style: const TextStyle(color: Cp.sub, fontSize: 13)),
               ),
           ]),
         ),
@@ -483,21 +494,22 @@ class _CompactPanelState extends State<CompactPanel> {
   // -------------------------------------------------------------- ajustes
   List<Widget> _settings() {
     return [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-        child: Text('Ajustes', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+        child: Text(strings.settings, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       ),
       _card(
         child: Column(children: [
+          LanguagePicker(dev: dev),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Conectar automaticamente'),
+            title: Text(strings.autoConnect),
             value: dev.autoConnect,
             onChanged: dev.setAutoConnect,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Fechar vai para a bandeja'),
+            title: Text(strings.closeToTray),
             value: dev.closeToTray,
             onChanged: dev.setCloseToTray,
           ),
@@ -506,8 +518,8 @@ class _CompactPanelState extends State<CompactPanel> {
       const SizedBox(height: 12),
       _card(
         child: Wrap(spacing: 10, runSpacing: 10, children: [
-          PillButton('Abrir app completo', onTap: () => WindowBridge.setCompact(false)),
-          PillButton('Sair', onTap: WindowBridge.quit),
+          PillButton(strings.openApp, onTap: () => WindowBridge.setCompact(false)),
+          PillButton(strings.quit, onTap: WindowBridge.quit),
         ]),
       ),
     ];
@@ -531,14 +543,20 @@ class _CompactPanelState extends State<CompactPanel> {
               color: ok ? Cp.accent : (dev.connecting ? Colors.amber : Colors.white30)),
         ),
         const SizedBox(width: 10),
-        Text(ok ? 'Conectado' : (dev.connecting ? 'Conectando…' : 'Desconectado'),
-            style: const TextStyle(fontSize: 15)),
-        const Spacer(),
+        Expanded(
+          child: Text(
+            ok ? strings.connected : (dev.connecting ? strings.connecting : strings.disconnected),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15),
+          ),
+        ),
+        const SizedBox(width: 8),
         const Text('MOONDROP-PC',
             style: TextStyle(
                 fontSize: 11, color: Cp.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
         IconButton(
-          tooltip: 'Ajustes',
+          tooltip: strings.settings,
           onPressed: () => setState(() => tab = 2),
           icon: const GlyphIcon(Glyph.tune, color: Cp.sub, size: 20),
         ),
