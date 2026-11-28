@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../device.dart';
 import '../eq_curve.dart';
 import '../gaia.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/localized_device.dart';
 import '../ui/theme.dart';
 
 /// Tela cheia do editor avançado (layout de celular / janela estreita).
@@ -21,7 +23,8 @@ class EqAdvancedPage extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(children: [
-              McHeader('Equalizador avançado', onBack: () => Navigator.of(context).pop()),
+              McHeader(AppLocalizations.of(context).advancedEqualizer,
+                  onBack: () => Navigator.of(context).pop()),
               Expanded(child: EqAdvancedPanel(dev: dev)),
             ]),
           ),
@@ -55,16 +58,18 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
   int selected = 0;
 
   MoondropDevice get dev => widget.dev;
+  AppLocalizations get strings => AppLocalizations.of(context);
 
   @override
   Widget build(BuildContext context) {
+    final l10n = strings;
     return ListenableBuilder(
       listenable: dev,
       builder: (context, _) {
         final bands = dev.eqBands;
         if (bands.isEmpty) {
-          return const Padding(
-              padding: EdgeInsets.all(24), child: Text('Sem bandas (fone desconectado?)'));
+          return Padding(
+              padding: const EdgeInsets.all(24), child: Text(l10n.noBands));
         }
         final sel = bands.firstWhere((b) => b.index == selected, orElse: () => bands.first);
         final curve = EqCurve(
@@ -76,7 +81,8 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
             ? const SizedBox.shrink()
             : Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(dev.error!, style: const TextStyle(color: Mc.danger)));
+                child: Text(l10n.deviceFailure(dev.error!),
+                    style: const TextStyle(color: Mc.danger)));
         if (widget.wide) {
           // PC: painel largo = gráfico+controles | sliders; painel estreito = empilha,
           // com os controles da banda em duas colunas.
@@ -160,7 +166,7 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
                 onChanged: (v) => dev.editBandLocal(b.index, gainDb: v),
               ),
               const SizedBox(height: 8),
-              Text(_hz(b.freqHz),
+              Text(strings.shortFrequency(b.freqHz),
                   style: TextStyle(
                       fontSize: 12,
                       color: b.index == sel.index ? Colors.white : Mc.sub)),
@@ -176,14 +182,14 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
   Widget _bandControlsGrid(EqBand b) {
     final freq = _sliderPill(
       labelW: 92,
-      label: 'Freq.  ${b.freqHz} Hz',
+      label: '${strings.frequencyShort}  ${b.freqHz} ${strings.hertz}',
       value: math.log(b.freqHz / 20) / math.log(1000),
       onChanged: (t) => dev.editBandLocal(b.index,
           freqHz: (20 * math.pow(1000, t)).round().clamp(20, 20000)),
     );
     final q = _sliderPill(
       labelW: 70,
-      label: 'Q  ${b.q.toStringAsFixed(2)}',
+      label: 'Q  ${strings.decimal(b.q, 2)}',
       value: (math.log(b.q.clamp(0.1, 10.0)) - math.log(0.1)) / (math.log(10) - math.log(0.1)),
       onChanged: (t) => dev.editBandLocal(b.index,
           q: double.parse(
@@ -203,25 +209,27 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
   Widget _bandControls(EqBand b) {
     return Column(children: [
       Row(children: [
-        Expanded(child: _pillBox(child: const Text('Filtro  Peaking  ▾', style: TextStyle(color: Mc.sub)))),
+        Expanded(child: _pillBox(child: Text(strings.filterPeaking,
+            textAlign: TextAlign.center, style: const TextStyle(color: Mc.sub)))),
         const SizedBox(width: 12),
         Expanded(
           child: _pillBox(
-            child: Text('Ganho  ${b.gainDb.toStringAsFixed(1)} dB',
+            child: Text('${strings.gain}  ${strings.decimal(b.gainDb, 1)} ${strings.decibels}',
+                textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ),
       ]),
       const SizedBox(height: 12),
       _sliderPill(
-        label: 'Frequência  ${b.freqHz} Hz',
+        label: '${strings.frequency}  ${b.freqHz} ${strings.hertz}',
         value: math.log(b.freqHz / 20) / math.log(1000),
         onChanged: (t) => dev.editBandLocal(b.index,
             freqHz: (20 * math.pow(1000, t)).round().clamp(20, 20000)),
       ),
       const SizedBox(height: 12),
       _sliderPill(
-        label: 'Q  ${b.q.toStringAsFixed(2)}',
+        label: 'Q  ${strings.decimal(b.q, 2)}',
         value: (math.log(b.q.clamp(0.1, 10.0)) - math.log(0.1)) / (math.log(10) - math.log(0.1)),
         onChanged: (t) => dev.editBandLocal(b.index,
             q: double.parse(
@@ -273,7 +281,7 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
       child: Row(children: [
         SizedBox(
             width: 150,
-            child: Text('Pré-ganho  ${dev.eqPreGain.toStringAsFixed(1)} dB',
+            child: Text('${strings.preGain}  ${strings.decimal(dev.eqPreGain, 1)} ${strings.decibels}',
                 style: const TextStyle(color: Mc.sub))),
         Expanded(
           child: Slider(
@@ -284,22 +292,22 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
             onChanged: dev.editPreGainLocal,
           ),
         ),
-        TextButton(onPressed: dev.autoPreGainLocal, child: const Text('Auto')),
+        TextButton(onPressed: dev.autoPreGainLocal, child: Text(strings.auto)),
       ]),
     );
   }
 
   // ------------------------------------------------------------------ ações
   Widget _actions() {
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-      _action(Icons.restart_alt_rounded, 'Restaurar', dev.resetEq),
-      _action(Icons.exposure_zero_rounded, 'Zerar', () {
+    return Wrap(alignment: WrapAlignment.spaceEvenly, children: [
+      _action(Icons.restart_alt_rounded, strings.restore, dev.resetEq),
+      _action(Icons.exposure_zero_rounded, strings.zero, () {
         for (final b in dev.eqBands) {
           dev.editBandLocal(b.index, gainDb: 0);
         }
         dev.editPreGainLocal(0);
       }),
-      _action(Icons.check_rounded, dev.eqDirty ? 'Aplicar •' : 'Aplicar',
+      _action(Icons.check_rounded, dev.eqDirty ? '${strings.apply} •' : strings.apply,
           dev.applyEq),
     ]);
   }
@@ -319,9 +327,6 @@ class _EqAdvancedPanelState extends State<EqAdvancedPanel> {
     );
   }
 
-  static String _hz(int f) => f >= 1000
-      ? '${(f / 1000).toStringAsFixed(f % 1000 == 0 ? 0 : 1)}k'
-      : '$f';
 }
 
 /// Slider vertical de ganho (-12 a +12 dB) com o "botão" retangular do app oficial.
@@ -388,7 +393,7 @@ class VSlider extends StatelessWidget {
                     color: selected ? Colors.white : const Color(0xFF3A3A3A), width: 2),
               ),
               alignment: Alignment.center,
-              child: Text(value.toStringAsFixed(1),
+              child: Text(AppLocalizations.of(context).decimal(value, 1),
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             ),
           ),

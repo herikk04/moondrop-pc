@@ -1,0 +1,113 @@
+{
+  "@@locale": "en",
+  "device": "Device",
+  "equalizer": "Equalizer",
+  "settings": "Settings",
+  "compactMode": "Compact mode",
+  "connected": "Connected",
+  "connecting": "Connecting…",
+  "disconnected": "Disconnected",
+  "autoConnect": "Connect automatically",
+  "autoConnectHint": "When the app opens and when the earbuds are turned on again",
+  "closeToTray": "Close to system tray",
+  "closeToTrayHint": "The app stays in the system tray. Click its icon to open the compact panel.",
+  "compactPanel": "Compact tray panel",
+  "open": "Open",
+  "openApp": "Open full app",
+  "trayOpen": "Open MOONDROP",
+  "quit": "Quit",
+  "about": "About",
+  "aboutDetails": "MOONDROP PC is an unofficial project.\nIt communicates with Space Travel 2 using GAIA v3 over Bluetooth Classic (SPP).",
+  "language": "Language",
+  "systemLanguage": "System language",
+  "openEqualizer": "Open equalizer",
+  "connect": "Connect",
+  "disconnect": "Disconnect",
+  "bluetoothAddress": "Bluetooth Classic address",
+  "scanPaired": "Find paired earbuds",
+  "discoveryFailed": "Could not scan for paired Bluetooth devices.",
+  "noiseCancellation": "Noise cancellation",
+  "noiseReduction": "Noise cancellation",
+  "noiseShort": "ANC",
+  "transparency": "Transparency",
+  "off": "Off",
+  "leftShort": "L",
+  "rightShort": "R",
+  "noiseActive": "NOISE CANCELLATION ON",
+  "transparencyActive": "TRANSPARENCY MODE",
+  "noiseOff": "NOISE CANCELLATION OFF",
+  "readingEarbuds": "READING EARBUDS…",
+  "noiseHelp": "Reduces background noise so you can hear your music.",
+  "transparencyHelp": "Lets you hear your surroundings with the earbuds in.",
+  "noiseOffHelp": "Noise processing is off. Choose a mode below to change it.",
+  "earbudsPending": "Waiting for the earbuds to respond.",
+  "showAll": "Show all",
+  "referencePreset": "Reference",
+  "customPreset": "Custom",
+  "numberedPreset": "Preset {id}",
+  "@numberedPreset": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "noEarbudsSelected": "Open the full app to select your earbuds.",
+  "earbudsUnavailable": "Turn on your earbuds and connect them to this PC. Disconnect the phone if needed.",
+  "connectForEq": "Connect the earbuds to view the equalizer.",
+  "connectToEditEq": "Connect the earbuds to view and edit the equalizer.",
+  "apply": "Apply",
+  "restore": "Restore",
+  "chooseCustom": "Select the Custom preset to edit the bands.",
+  "noPresets": "No presets available. Check the earbuds connection.",
+  "inUse": "In use",
+  "usePreset": "Use preset",
+  "advancedEdit": "Advanced editor",
+  "customAdvanced": "Custom — advanced editor",
+  "advancedEqualizer": "Advanced equalizer",
+  "noBands": "No bands available. Check the earbuds connection.",
+  "frequencyShort": "Freq.",
+  "frequency": "Frequency",
+  "filterPeaking": "Peaking filter",
+  "gain": "Gain",
+  "preGain": "Preamp",
+  "auto": "Auto",
+  "zero": "Zero gains",
+  "hertz": "Hz",
+  "kilo": "k",
+  "kilohertz": "kHz",
+  "decibels": "dB",
+  "connectionTimeout": "Connection timed out.",
+  "winsockFailed": "Could not initialize Winsock (error {code}).",
+  "@winsockFailed": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "socketFailed": "Could not open the Bluetooth socket (error {code}).",
+  "@socketFailed": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "connectionFailedCode": "Could not connect (WSA {code}). Check that the earbuds are on, paired and available.",
+  "@connectionFailedCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "connectionFailed": "Could not connect to the earbuds.",
+  "connectionClosed": "Connection closed.",
+  "invalidAddress": "Enter a valid Bluetooth address, for example AA:BB:CC:DD:EE:FF.",
+  "noResponse": "The earbuds stopped responding.",
+  "bandsNotConfirmed": "The earbuds did not confirm the equalizer settings.",
+  "presetNotApplied": "The earbuds did not apply the selected preset.",
+  "modeNotApplied": "The earbuds did not apply the selected noise control mode.",
+  "commandFailed": "Could not send the command to the earbuds."
+}

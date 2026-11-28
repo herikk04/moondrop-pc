@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'gaia.dart';
+import 'l10n/app_localizations.dart';
 
 /// Gráfico da curva do EQ no estilo do app oficial: moldura clara, grade logarítmica
 /// (20 Hz a 20 kHz), escala em dB à esquerda e curva branca.
@@ -26,6 +27,7 @@ class EqCurve extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (showLegend)
         Container(
@@ -36,16 +38,17 @@ class EqCurve extends StatelessWidget {
             color: const Color(0xFF555555),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('——  ', style: TextStyle(color: Colors.white, fontSize: 14)),
-            Text('Personalizado', style: TextStyle(color: Colors.white, fontSize: 14)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Text('——  ', style: TextStyle(color: Colors.white, fontSize: 14)),
+            Text(strings.customPreset, style: const TextStyle(color: Colors.white, fontSize: 14)),
           ]),
         ),
       SizedBox(
         height: height,
         width: double.infinity,
         child: CustomPaint(
-          painter: _CurvePainter(bands: bands, preGainDb: preGainDb, selected: selected),
+          painter: _CurvePainter(bands: bands, preGainDb: preGainDb, selected: selected,
+              kilo: strings.kilo),
         ),
       ),
     ]);
@@ -53,11 +56,12 @@ class EqCurve extends StatelessWidget {
 }
 
 class _CurvePainter extends CustomPainter {
-  _CurvePainter({required this.bands, required this.preGainDb, this.selected});
+  _CurvePainter({required this.bands, required this.preGainDb, required this.kilo, this.selected});
 
   final List<EqBand> bands;
   final double preGainDb;
   final int? selected;
+  final String kilo;
 
   static const _fMin = 20.0, _fMax = 20000.0;
 
@@ -109,7 +113,7 @@ class _CurvePainter extends CustomPainter {
     }
     canvas.drawLine(Offset(xOf(20000), top), Offset(xOf(20000), top + h), grid);
     for (final f in [20.0, 100, 1000, 10000, 20000]) {
-      text(f >= 1000 ? '${(f / 1000).round()}k' : '${f.round()}',
+      text(f >= 1000 ? '${(f / 1000).round()}$kilo' : '${f.round()}',
           Offset(xOf(f.toDouble()), top + h + 4),
           centerX: true);
     }

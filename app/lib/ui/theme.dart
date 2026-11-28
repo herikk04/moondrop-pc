@@ -180,6 +180,7 @@ class McHeader extends StatelessWidget {
       child: Row(children: [
         if (onBack != null)
           IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: onBack,
               icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 22))
         else

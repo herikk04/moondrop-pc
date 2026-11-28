@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../device.dart';
 import '../eq_curve.dart';
 import '../gaia.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/localized_device.dart';
 import '../ui/theme.dart';
 import 'eq_advanced_page.dart';
 
@@ -15,6 +17,7 @@ class EqPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -25,7 +28,7 @@ class EqPage extends StatelessWidget {
               builder: (context, _) => ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
                 children: [
-                  McHeader('Equalizador', onBack: () => Navigator.of(context).pop()),
+                  McHeader(strings.equalizer, onBack: () => Navigator.of(context).pop()),
                   const SizedBox(height: 8),
                   ErrorBanner(dev),
                   EqPresetList(dev: dev),
@@ -47,6 +50,7 @@ class ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (dev.error == null) return const SizedBox.shrink();
+    final strings = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: McCard(
@@ -55,7 +59,7 @@ class ErrorBanner extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.error_outline, color: Mc.danger),
           const SizedBox(width: 10),
-          Expanded(child: Text(dev.error!)),
+          Expanded(child: Text(strings.deviceFailure(dev.error!))),
         ]),
       ),
     );
@@ -73,7 +77,7 @@ class EqPresetList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (dev.eqPresets.isEmpty) {
-      return const McCard(child: Text('Sem presets (fone desconectado?)'));
+      return McCard(child: Text(AppLocalizations.of(context).noPresets));
     }
     return Column(children: [
       for (final id in dev.eqPresets) ...[
@@ -84,13 +88,14 @@ class EqPresetList extends StatelessWidget {
   }
 
   Widget _presetCard(BuildContext context, int id) {
+    final strings = AppLocalizations.of(context);
     final active = dev.eqActive == id;
     final head = Row(children: [
       Expanded(
-        child: Text(eqPresetName(id),
+        child: Text(strings.presetName(id),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       ),
-      PillButton(active ? 'Em uso' : 'Usar',
+      PillButton(active ? strings.inUse : strings.usePreset,
           filled: active, onTap: active ? null : () => dev.setEqPreset(id)),
     ]);
     if (compact) {
@@ -112,7 +117,7 @@ class EqPresetList extends StatelessWidget {
               padding: const EdgeInsets.only(top: 14),
               child: Align(
                 alignment: Alignment.centerRight,
-                child: PillButton('Editar (modo avançado)',
+                child: PillButton(strings.advancedEdit,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => EqAdvancedPage(dev: dev)))),
               ),
@@ -130,12 +135,9 @@ class BandTable extends StatelessWidget {
 
   final List<EqBand> bands;
 
-  static String hz(int f) => f >= 1000
-      ? '${(f / 1000).toStringAsFixed(f % 1000 == 0 ? 0 : 1)} kHz'
-      : '$f Hz';
-
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Column(children: [
@@ -143,11 +145,11 @@ class BandTable extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(children: [
-              SizedBox(width: 90, child: Text(hz(b.freqHz))),
+              SizedBox(width: 90, child: Text(strings.frequencyWithUnit(b.freqHz))),
               Expanded(
-                  child: Text('Q ${b.q.toStringAsFixed(2)}',
+                  child: Text('Q ${strings.decimal(b.q, 2)}',
                       style: const TextStyle(color: Mc.sub))),
-              Text('${b.gainDb.toStringAsFixed(1)} dB'),
+              Text('${strings.decimal(b.gainDb, 1)} ${strings.decibels}'),
             ]),
           ),
       ]),
@@ -163,11 +165,12 @@ class EqDesktopView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: dev,
       builder: (context, _) {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const McHeader('Equalizador'),
+          McHeader(strings.equalizer),
           ErrorBanner(dev),
           Expanded(
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -176,7 +179,7 @@ class EqDesktopView extends StatelessWidget {
                 child: ListView(children: [EqPresetList(dev: dev, compact: true)]),
               ),
               const SizedBox(width: 24),
-              Expanded(child: _right()),
+              Expanded(child: _right(strings)),
             ]),
           ),
         ]);
@@ -184,16 +187,16 @@ class EqDesktopView extends StatelessWidget {
     );
   }
 
-  Widget _right() {
+  Widget _right(AppLocalizations strings) {
     if (dev.eqActive == null || dev.eqBands.isEmpty) {
-      return const McCard(child: Text('Conecte o fone para ver e editar o equalizador.'));
+      return McCard(child: Text(strings.connectToEditEq));
     }
     final custom = dev.eqActive == kCustomPreset;
     return McCard(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
-          custom ? 'Personalizado — editor avançado' : eqPresetName(dev.eqActive!),
+          custom ? strings.customAdvanced : strings.presetName(dev.eqActive!),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 14),

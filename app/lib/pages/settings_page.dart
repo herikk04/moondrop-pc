@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../device.dart';
+import '../l10n/app_localizations.dart';
+import '../ui/language_picker.dart';
 import '../ui/theme.dart';
 import '../window_bridge.dart';
 
-/// Configurações do app (não do fone).
+/// Configurações do aplicativo.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.dev});
 
@@ -12,30 +14,31 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: dev,
       builder: (context, _) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
-          const McHeader('Configurações'),
+          McHeader(strings.settings),
           const SizedBox(height: 8),
           McCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Column(children: [
+              LanguagePicker(dev: dev),
               SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                title: const Text('Conectar automaticamente'),
-                subtitle: const Text('Ao abrir o app e quando o fone ligar de novo',
-                    style: TextStyle(color: Mc.sub)),
+                title: Text(strings.autoConnect),
+                subtitle: Text(strings.autoConnectHint,
+                    style: const TextStyle(color: Mc.sub)),
                 value: dev.autoConnect,
                 onChanged: dev.setAutoConnect,
               ),
               SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                title: const Text('Fechar vai para a bandeja'),
-                subtitle: const Text(
-                    'O app continua ao lado do relógio; clique no ícone para o painel compacto',
-                    style: TextStyle(color: Mc.sub)),
+                title: Text(strings.closeToTray),
+                subtitle: Text(strings.closeToTrayHint,
+                    style: const TextStyle(color: Mc.sub)),
                 value: dev.closeToTray,
                 onChanged: dev.setCloseToTray,
               ),
@@ -44,22 +47,21 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 14),
           McCard(
             child: Row(children: [
-              const Expanded(
-                child: Text('Painel compacto da bandeja',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(strings.compactPanel,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
-              PillButton('Abrir', onTap: () => WindowBridge.setCompact(true)),
+              PillButton(strings.open, onTap: () => WindowBridge.setCompact(true)),
             ]),
           ),
           const SizedBox(height: 14),
-          const McCard(
+          McCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Sobre', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              SizedBox(height: 10),
+              Text(strings.about, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
               Text(
-                'MOONDROP PC — projeto pessoal, não oficial.\n'
-                'Fala GAIA v3 por Bluetooth Clássico (SPP) com o Space Travel 2.',
-                style: TextStyle(color: Mc.sub, height: 1.4),
+                strings.aboutDetails,
+                style: const TextStyle(color: Mc.sub, height: 1.4),
               ),
             ]),
           ),

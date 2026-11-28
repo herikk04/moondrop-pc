@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'device_failure.dart';
+
 /// Conexão RFCOMM (SPP) usando Winsock Bluetooth direto via FFI.
 /// O trabalho bloqueante roda num isolate para não travar a interface.
 class SppConnection {
@@ -16,16 +18,21 @@ class SppConnection {
   Completer<Uint8List>? _pending;
 
   static Future<SppConnection> connect(String mac) async {
+    final normalized = mac.replaceAll(RegExp('[:\\-]'), '');
+    if (!RegExp(r'^[0-9a-fA-F]{12}$').hasMatch(normalized)) {
+      throw const DeviceFailure(DeviceError.invalidAddress);
+    }
+    final address = int.parse(normalized, radix: 16);
     final events = ReceivePort();
     final ready = Completer<SendPort>();
-    final first = Completer<String?>();
+    final first = Completer<DeviceFailure?>();
     late final SppConnection conn;
 
     events.listen((m) {
       if (m is SendPort) {
         ready.complete(m);
       } else if (m is List && m[0] == 'connected') {
-        first.complete(m[1] as String?);
+        first.complete(m[1] as DeviceFailure?);
       } else if (m is List && m[0] == 'data') {
         conn._pending?.complete(m[1] as Uint8List);
         conn._pending = null;
@@ -35,12 +42,12 @@ class SppConnection {
     await Isolate.spawn(_worker, events.sendPort);
     final port = await ready.future;
     conn = SppConnection._(port, events);
-    port.send(['connect', mac]);
+    port.send(['connect', address]);
     final err = await first.future.timeout(const Duration(seconds: 25),
-        onTimeout: () => 'Tempo esgotado ao conectar');
+        onTimeout: () => const DeviceFailure(DeviceError.timeout));
     if (err != null) {
       conn.close();
-      throw StateError(err);
+      throw err;
     }
     return conn;
   }
@@ -48,7 +55,7 @@ class SppConnection {
   /// Envia [frame] e devolve os bytes recebidos até [quietMs] sem novos dados.
   Future<Uint8List> request(Uint8List frame,
       {int waitMs = 1500, int quietMs = 120}) {
-    if (_closed) return Future.error(StateError('Conexão fechada'));
+    if (_closed) return Future.error(const DeviceFailure(DeviceError.closed));
     final c = Completer<Uint8List>();
     _pending = c;
     _send.send(['req', frame, waitMs, quietMs]);
@@ -110,18 +117,17 @@ void _worker(SendPort main) {
     calloc.free(v);
   }
 
-  String? doConnect(String mac) {
+  DeviceFailure? doConnect(int addr) {
     final wsa = calloc<Uint8>(512);
     final r = wsaStartup(0x0202, wsa);
     calloc.free(wsa);
-    if (r != 0) return 'WSAStartup falhou ($r)';
+    if (r != 0) return DeviceFailure(DeviceError.winsock, r);
 
     sock = socketFn(_afBth, _sockStream, _bthprotoRfcomm);
     if (sock == -1) {
-      return 'socket Bluetooth falhou (erro ${lastError()})';
+      return DeviceFailure(DeviceError.socket, lastError());
     }
 
-    final addr = int.parse(mac.replaceAll(RegExp('[:\\-]'), ''), radix: 16);
     // SOCKADDR_BTH é packed: family(2) btAddr(8) serviceClassId(16) port(4) = 30
     final sa = calloc<Uint8>(30);
     final bd = sa.asTypedList(30).buffer.asByteData();
@@ -143,7 +149,7 @@ void _worker(SendPort main) {
       final e = lastError();
       closeFn(sock);
       sock = -1;
-      return 'connect falhou (WSA $e). Fone ligado, pareado e livre?';
+      return DeviceFailure(DeviceError.connection, e);
     }
     return null;
   }
@@ -179,7 +185,7 @@ void _worker(SendPort main) {
     final msg = m as List;
     switch (msg[0]) {
       case 'connect':
-        main.send(['connected', doConnect(msg[1] as String)]);
+        main.send(['connected', doConnect(msg[1] as int)]);
       case 'req':
         main.send(['data', doRequest(msg[1] as Uint8List, msg[2] as int, msg[3] as int)]);
       case 'close':
